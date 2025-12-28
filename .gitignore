@@ -1,0 +1,14 @@
+# binaries
+*.exe
+*.out
+
+# database
+*.db
+
+# editor
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+

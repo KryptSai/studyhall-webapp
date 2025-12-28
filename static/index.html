@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ekalavya Study Hall</title>
+</head>
+<body>
+<h1>Ekalavya Study Hall</h1>
+
+<h3>Add Student</h3>
+<input id="name" placeholder="Name">
+ <input id="mobile"
+       placeholder="Mobile"
+       maxlength="10"
+       pattern="[6-9]{1}[0-9]{9}"
+       title="Enter valid 10-digit Indian mobile number">
+
+<!-- ✅ Cabin dropdown here -->
+<select id="cabin"></select>
+
+<input id="monthlyFee" placeholder="Monthly Fee">
+<input id="amount" placeholder="Amount Paid">
+
+<input id="date" type="date">
+<button onclick="addStudent()">Add</button>
+
+<!-- <h3>Check Students by Mobile</h3>
+<input id="searchMobile" placeholder="Mobile Number">
+<button onclick="fetchStudentByMobile()">Search</button>
+<ul id="students"></ul> -->
+
+<h3>Search Student by Cabin</h3>
+<input id="searchCabin" placeholder="Cabin Number">
+<button onclick="fetchStudentByCabin()">Search</button>
+
+<ul id="students"></ul>
+
+<h3>Vacant Cabins</h3>
+<button onclick="fetchVacancy()">Show Vacancy</button>
+<p id="vacancy"></p>
+
+<script src="script.js"></script>
+
+<div id="editBox" style="display:none; border:1px solid black; padding:10px;">
+  <h3>Edit Student</h3>
+
+  <input id="editName" placeholder="Name"><br><br>
+  <input id="editMobile" placeholder="Mobile"><br><br>
+  <input id="editAmount" placeholder="Amount"><br><br>
+
+  <button onclick="submitEdit()">Save</button>
+  <button onclick="closeEdit()">Cancel</button>
+</div>
+
+<div id="changeCabinBox" style="display:none; border:1px solid black; padding:10px;">
+  <h3>Change Cabin</h3>
+
+  <select id="newCabin"></select><br><br>
+
+  <button onclick="submitCabinChange()">Change</button>
+  <button onclick="closeChangeCabin()">Cancel</button>
+</div>
+
+<h3>Monthly Renewals</h3>
+<input id="renewalDate" type="date">
+<button onclick="fetchRenewals()">Get Renewals</button>
+
+<ul id="renewals"></ul>
+
+<h3>Record Payment</h3>
+
+<input id="payMobile" placeholder="Mobile Number">
+<input id="payPeriodStart" type="date">
+<input id="payPeriodEnd" type="date">
+<input id="payMonthlyFee" placeholder="Monthly Fee">
+<input id="payAmountPaid" placeholder="Amount Paid">
+
+<button onclick="recordPayment()">Record Payment</button>
+
+
+
+</body>
+</html>
