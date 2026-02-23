@@ -1,281 +1,183 @@
-const studentsEl  = document.getElementById("students");
-const searchDateEl = document.getElementById("searchDate");
-const vacancyEl   = document.getElementById("vacancy");
-// const renewalsEl = document.getElementById("renewals");
-// const renewalDateEl = document.getElementById("renewalDate");
-const totalInput  = document.getElementById("totalAmount");
-const paidInput   = document.getElementById("amount");
-
+const studentsEl = document.getElementById("students");
+const vacancyEl = document.getElementById("vacancy");
 
 let editOldMobile = "";
-let editJoinDate  = "";
-let currentCabin = 0;
+let editJoinDate = "";
+let changeMobile = "";
+let changeJoinDate = "";
+let lastSearchedCabin = ""; // For refresh after edit/vacate/change
 let renewalDateEl;
 let renewalsEl;
 
+function toast(message, isError = false) {
+  const el = document.createElement("div");
+  el.className = "toast" + (isError ? " error" : "");
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
 function addStudent() {
-  const nameInput   = document.getElementById("name");
+  const nameInput = document.getElementById("name");
   const mobileInput = document.getElementById("mobile");
-  const cabinInput  = document.getElementById("cabin");
-  const feeInput    = document.getElementById("monthlyFee"); // 👈 FIX
-  const paidInput   = document.getElementById("amount");
-  const dateInput   = document.getElementById("date");
+  const cabinInput = document.getElementById("cabin");
+  const feeInput = document.getElementById("monthlyFee");
+  const paidInput = document.getElementById("amount");
+  const dateInput = document.getElementById("date");
 
   const mobile = mobileInput.value.trim();
   const monthlyFee = parseInt(feeInput.value);
   const paidAmount = parseInt(paidInput.value);
 
   if (!isValidIndianMobile(mobile)) {
-    alert("Please enter a valid Indian 10-digit mobile number");
+    toast("Please enter a valid Indian 10-digit mobile number", true);
     return;
   }
 
   if (isNaN(monthlyFee) || isNaN(paidAmount)) {
-    alert("Please enter monthly fee and amount paid");
+    toast("Please enter monthly fee and amount paid", true);
     return;
   }
 
   if (paidAmount > monthlyFee) {
-    alert("Paid amount cannot exceed monthly fee");
+    toast("Paid amount cannot exceed monthly fee", true);
     return;
   }
 
-  fetch('/students', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+  fetch("/students", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       student_name: nameInput.value,
       mobile_number: mobile,
       cabin_number: parseInt(cabinInput.value),
-
-      monthly_fee: monthlyFee,      // ✅ IMPORTANT
-      amount_paid: paidAmount,      // ✅ IMPORTANT
-
-      joining_date: dateInput.value
-    })
-  })
-  .then(res => {
+      monthly_fee: monthlyFee,
+      amount_paid: paidAmount,
+      joining_date: dateInput.value,
+    }),
+  }).then((res) => {
     if (!res.ok) {
-      return res.text().then(msg => alert(msg));
+      return res.text().then((msg) => toast(msg, true));
     }
-    alert("Student Added Successfully");
+    toast("Student added successfully");
     loadVacantCabins();
     fetchVacancy();
+    nameInput.value = "";
+    mobileInput.value = "";
+    paidInput.value = "";
   });
 }
 
-
-
-
-
-function fetchStudents() {
-  fetch('/students/by-date?date=' + searchDate.value)
-    .then(res => res.json())
-    .then(data => {
-studentsEl.innerHTML = '';
-
-data.forEach(s => {
-studentsEl.innerHTML += `
-  <li>
-    <b>Name:</b> ${s.student_name}<br/>
-    <b>Mobile:</b> ${s.mobile_number}<br/>
-    <b>Cabin:</b> ${s.cabin_number}<br/>
-    <b>Amount:</b> ₹${s.amount_paid}<br/><br/>
-
-    <button onclick="showEditForm(
-      '${s.student_name}',
-      '${s.mobile_number}',
-      ${s.amount_paid},
-      '${searchDateEl.value}'
-    )">Edit</button>
-
-    <button onclick="vacateStudent('${s.mobile_number}', '${searchDateEl.value}')">
-      Vacate / Release Cabin
-    </button>
-
-    <button onclick="showChangeCabin(
-    '${s.mobile_number}',
-    '${searchDateEl.value}',
-    ${s.cabin_number}
-    )">
-    Change Cabin
-    </button>
-
-    <hr/>
-  </li>
-`;
-    });
-
-    });
-}
-
-function fetchStudentByMobile() {
-  const mobile = document.getElementById("searchMobile").value.trim();
-
-  if (!isValidIndianMobile(mobile)) {
-    alert("Enter valid Indian mobile number");
-    return;
+function renderStudentItem(s) {
+  let historyHtml = "";
+  if (s.payment_history && s.payment_history.length > 0) {
+    historyHtml = `
+      <div class="payment-history">
+        <div class="payment-history-title">Payment History (Last 4 Months)</div>
+        ${s.payment_history
+          .map(
+            (p) =>
+              `${formatPeriod(p.period_start, p.period_end)} | Fee: ₹${p.monthly_fee} | Paid: ₹${p.amount_paid} | Due: ₹${p.due_amount}`
+          )
+          .join("<br>")}
+      </div>`;
+  } else {
+    historyHtml = '<div class="payment-history"><em>No payment history</em></div>';
   }
 
-  fetch('/students/by-mobile?mobile=' + mobile)
-    .then(res => res.json())
-    .then(data => {
-      studentsEl.innerHTML = '';
+  return `
+    <li class="student-item">
+      <div class="student-header">
+        <span class="student-name">${escapeHtml(s.student_name)}</span>
+        <span class="student-meta">
+          <span>📞 ${s.mobile_number}</span>
+          <span>Cabin ${s.cabin_number}</span>
+        </span>
+      </div>
+      ${historyHtml}
+      <div class="student-actions">
+        <button class="btn btn-secondary" onclick="showEditForm('${escapeJs(s.student_name)}', '${s.mobile_number}', ${s.amount_paid}, '${escapeJs(s.joining_date || "")}')">Edit</button>
+        <button class="btn btn-danger" onclick="vacateStudent('${s.mobile_number}', '${escapeJs(s.joining_date || "")}')">Vacate</button>
+        <button class="btn btn-outline" onclick="showChangeCabin('${s.mobile_number}', '${escapeJs(s.joining_date || "")}')">Change Cabin</button>
+      </div>
+    </li>`;
+}
 
-      if (!Array.isArray(data) || data.length === 0) {
-        studentsEl.innerHTML = "<li>No active student found</li>";
-        return;
-      }
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
 
-      data.forEach(s => {
-        let historyHtml = `
-          <b>Payment History (Last 4 Months)</b><br/>
-          --------------------------------<br/>
-        `;
-
-        if (s.payment_history && s.payment_history.length > 0) {
-          s.payment_history.forEach(p => {
-            historyHtml += `
-              ${formatPeriod(p.period_start, p.period_end)}
-              | Fee: ₹${p.monthly_fee}
-              | Paid: ₹${p.amount_paid}
-              | Due: ₹${p.due_amount}<br/>
-            `;
-          });
-        } else {
-          historyHtml += "<i>No payment history</i><br/>";
-        }
-
-        studentsEl.innerHTML += `
-          <li>
-            <b>Name:</b> ${s.student_name}<br/>
-            <b>Mobile:</b> ${s.mobile_number}<br/>
-            <b>Cabin:</b> ${s.cabin_number}<br/><br/>
-
-            ${historyHtml}
-            <br/>
-
-            <button onclick="showEditForm(
-              '${s.student_name}',
-              '${s.mobile_number}',
-              ${s.amount_paid},
-              '${s.joining_date || ''}'
-            )">Edit</button>
-
-            <button onclick="vacateStudent('${s.mobile_number}', '${s.joining_date || ''}')">
-              Vacate / Release Cabin
-            </button>
-
-            <button onclick="showChangeCabin(
-              '${s.mobile_number}',
-              '${s.joining_date || ''}',
-              ${s.cabin_number}
-            )">
-              Change Cabin
-            </button>
-
-            <hr/>
-          </li>
-        `;
-      });
-    });
+function escapeJs(s) {
+  return (s || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function fetchStudentByCabin() {
   const cabin = parseInt(document.getElementById("searchCabin").value);
 
   if (isNaN(cabin)) {
-    alert("Enter valid cabin number");
+    toast("Enter valid cabin number", true);
     return;
   }
 
-  fetch('/students/by-cabin?cabin=' + cabin)
-    .then(res => res.json())
-    .then(data => {
-      studentsEl.innerHTML = '';
+  lastSearchedCabin = cabin;
+
+  fetch("/students/by-cabin?cabin=" + cabin)
+    .then((res) => res.json())
+    .then((data) => {
+      studentsEl.innerHTML = "";
+      studentsEl.classList.remove("student-list");
+      studentsEl.classList.add("student-list");
 
       if (!Array.isArray(data) || data.length === 0) {
-        studentsEl.innerHTML = "<li>No active student in this cabin</li>";
+        studentsEl.innerHTML = '<li class="empty-state">No active student in this cabin</li>';
         return;
       }
 
-      data.forEach(s => {
-        let historyHtml = `
-          <b>Payment History (Last 4 Months)</b><br/>
-          --------------------------------<br/>
-        `;
-
-        if (s.payment_history && s.payment_history.length > 0) {
-          s.payment_history.forEach(p => {
-            historyHtml += `
-              ${formatPeriod(p.period_start, p.period_end)}
-              | Fee: ₹${p.monthly_fee}
-              | Paid: ₹${p.amount_paid}
-              | Due: ₹${p.due_amount}<br/>
-            `;
-          });
-        } else {
-          historyHtml += "<i>No payment history</i><br/>";
-        }
-
-        studentsEl.innerHTML += `
-          <li>
-            <b>Name:</b> ${s.student_name}<br/>
-            <b>Mobile:</b> ${s.mobile_number}<br/>
-            <b>Cabin:</b> ${s.cabin_number}<br/><br/>
-
-            ${historyHtml}
-            <br/>
-
-            <button onclick="showEditForm(
-              '${s.student_name}',
-              '${s.mobile_number}',
-              ${s.amount_paid},
-              '${s.joining_date || ''}'
-            )">Edit</button>
-
-            <button onclick="vacateStudent('${s.mobile_number}', '${s.joining_date || ''}')">
-              Vacate / Release Cabin
-            </button>
-
-            <button onclick="showChangeCabin(
-              '${s.mobile_number}',
-              '${s.joining_date || ''}',
-              ${s.cabin_number}
-            )">
-              Change Cabin
-            </button>
-
-            <hr/>
-          </li>
-        `;
+      data.forEach((s) => {
+        studentsEl.innerHTML += renderStudentItem(s);
       });
     });
 }
 
-
+function refreshStudentList() {
+  if (lastSearchedCabin) {
+    document.getElementById("searchCabin").value = lastSearchedCabin;
+    fetchStudentByCabin();
+  }
+}
 
 function fetchVacancy() {
-  fetch('/cabins/vacant')
-    .then(res => res.json())
-    .then(data => {
-     vacancyEl.innerText = `Vacant: ${data.count}\n${data.cabins.join(', ')}`;
-
+  fetch("/cabins/vacant")
+    .then((res) => res.json())
+    .then((data) => {
+      vacancyEl.innerHTML = `<strong>${data.count} vacant</strong>`;
+      if (data.cabins && data.cabins.length > 0) {
+        vacancyEl.innerHTML += `<span class="vacancy-list"> ${data.cabins.join(", ")}</span>`;
+      }
+    })
+    .catch(() => {
+      vacancyEl.textContent = "—";
     });
 }
 
 function isValidIndianMobile(mobile) {
-  const indianMobileRegex = /^[6-9]\d{9}$/;
-  return indianMobileRegex.test(mobile);
+  return /^[6-9]\d{9}$/.test(mobile);
 }
 
 function loadVacantCabins() {
-  fetch('/cabins/vacant')
-    .then(res => res.json())
-    .then(data => {
+  fetch("/cabins/vacant")
+    .then((res) => res.json())
+    .then((data) => {
       const cabinSelect = document.getElementById("cabin");
-      cabinSelect.innerHTML = '';
-      data.cabins.forEach(c => {
+      cabinSelect.innerHTML = "";
+      data.cabins.forEach((c) => {
         const opt = document.createElement("option");
         opt.value = c;
         opt.textContent = "Cabin " + c;
@@ -286,48 +188,48 @@ function loadVacantCabins() {
 
 window.onload = function () {
   loadVacantCabins();
-
+  fetchVacancy();
   renewalDateEl = document.getElementById("renewalDate");
   renewalsEl = document.getElementById("renewals");
-};
 
+  const today = new Date().toISOString().slice(0, 10);
+  const dateInput = document.getElementById("date");
+  if (dateInput) dateInput.value = today;
+  if (renewalDateEl) renewalDateEl.value = today;
+};
 
 function vacateStudent(mobile, joiningDate) {
   if (!confirm("Are you sure this student is leaving the study hall?")) {
     return;
   }
 
-  fetch('/students/release', {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
+  fetch("/students/release", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       mobile_number: mobile,
-      joining_date: joiningDate
-    })
-  })
-  .then(res => {
+      joining_date: joiningDate,
+    }),
+  }).then((res) => {
     if (!res.ok) {
-      return res.text().then(msg => alert(msg));
+      return res.text().then((msg) => toast(msg, true));
     }
-
-    alert("Cabin released successfully");
-
-    // Refresh UI
-    fetchStudents();      // refresh student list
-    loadVacantCabins();   // refresh cabin dropdown
-    fetchVacancy();       // refresh vacancy list
+    toast("Cabin released successfully");
+    refreshStudentList();
+    loadVacantCabins();
+    fetchVacancy();
   });
 }
 
 function showEditForm(name, mobile, amount, joinDate) {
-  document.getElementById("editBox").style.display = "block";
+  const box = document.getElementById("editBox");
+  box.style.display = "flex";
 
   document.getElementById("editName").value = name;
-//   document.getElementById("editMobile").value = mobile;
   document.getElementById("editAmount").value = amount;
 
   editOldMobile = mobile;
-  editJoinDate  = joinDate;
+  editJoinDate = joinDate;
 }
 
 function closeEdit() {
@@ -335,55 +237,50 @@ function closeEdit() {
 }
 
 function submitEdit() {
-  const name   = document.getElementById("editName").value;
-//   const mobile = document.getElementById("editMobile").value;
+  const name = document.getElementById("editName").value;
   const amount = parseInt(document.getElementById("editAmount").value);
 
-  if (!isValidIndianMobile(mobile)) {
-    alert("Invalid Indian mobile number");
+  if (isNaN(amount) || amount < 0) {
+    toast("Enter valid amount", true);
     return;
   }
 
-  fetch('/students/edit', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+  fetch("/students/edit", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       mobile_old: editOldMobile,
-    //   mobile_new: mobile,
       student_name: name,
       amount_paid: amount,
-      joining_date: editJoinDate
-    })
-  }).then(res => {
+      joining_date: editJoinDate,
+    }),
+  }).then((res) => {
     if (!res.ok) {
-      return res.text().then(msg => alert(msg));
+      return res.text().then((msg) => toast(msg, true));
     }
-
-    alert("Student updated successfully");
+    toast("Student updated successfully");
     closeEdit();
-    fetchStudents();
+    refreshStudentList();
   });
 }
 
-function showChangeCabin(mobile, joinDate, cabin) {
+function showChangeCabin(mobile, joinDate) {
   changeMobile = mobile;
   changeJoinDate = joinDate;
-  currentCabin = cabin;
 
   const box = document.getElementById("changeCabinBox");
-  box.style.display = "block";
+  box.style.display = "flex";
 
   loadVacantCabinsForChange();
 }
 
 function loadVacantCabinsForChange() {
-  fetch('/cabins/vacant')
-    .then(res => res.json())
-    .then(data => {
+  fetch("/cabins/vacant")
+    .then((res) => res.json())
+    .then((data) => {
       const select = document.getElementById("newCabin");
-      select.innerHTML = '';
-
-      data.cabins.forEach(c => {
+      select.innerHTML = "";
+      data.cabins.forEach((c) => {
         const opt = document.createElement("option");
         opt.value = c;
         opt.textContent = "Cabin " + c;
@@ -395,24 +292,21 @@ function loadVacantCabinsForChange() {
 function submitCabinChange() {
   const newCabin = parseInt(document.getElementById("newCabin").value);
 
-  fetch('/students/change-cabin', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+  fetch("/students/change-cabin", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       mobile_number: changeMobile,
       joining_date: changeJoinDate,
-      new_cabin: newCabin
-    })
-  })
-  .then(res => {
+      new_cabin: newCabin,
+    }),
+  }).then((res) => {
     if (!res.ok) {
-      return res.text().then(msg => alert(msg));
+      return res.text().then((msg) => toast(msg, true));
     }
-
-    alert("Cabin changed successfully");
-
+    toast("Cabin changed successfully");
     closeChangeCabin();
-    fetchStudents();
+    refreshStudentList();
     loadVacantCabins();
     fetchVacancy();
   });
@@ -422,121 +316,41 @@ function closeChangeCabin() {
   document.getElementById("changeCabinBox").style.display = "none";
 }
 
-// function fetchRenewals() {
-//   if (!renewalDateEl || !renewalDateEl.value) {
-//     alert("Please select a date");
-//     return;
-//   }
-
-//   fetch('/students/renewals?date=' + renewalDateEl.value)
-//     .then(res => {
-//       if (!res.ok) {
-//         return res.text().then(msg => {
-//           throw new Error(msg || "Failed to fetch renewals");
-//         });
-//       }
-//       return res.json();
-//     })
-//     .then(data => {
-//       // ✅ SAFETY CHECK
-//       if (!Array.isArray(data)) {
-//         renewalsEl.innerHTML = "<li>No renewals due</li>";
-//         return;
-//       }
-
-//       renewalsEl.innerHTML = '';
-
-//       if (data.length === 0) {
-//         renewalsEl.innerHTML = "<li>No renewals due</li>";
-//         return;
-//       }
-
-//       data.forEach(s => {
-//         renewalsEl.innerHTML += `
-//           <li>
-//             <b>Name:</b> ${s.student_name}<br/>
-//             <b>Mobile:</b> ${s.mobile_number}<br/>
-//             <b>Cabin:</b> ${s.cabin_number}<br/>
-//             <b>Total:</b> ₹${s.monthly_fee}<br/>
-//             <b>Paid:</b> ₹${s.amount_paid}<br/>
-//             <b>Due:</b> ₹${s.due_amount}<br/>
-//             <hr/>
-//           </li>
-//         `;
-//       });
-//     })
-//     .catch(err => {
-//       alert(err.message);
-//     });
-// }
-
 function fetchRenewals() {
   if (!renewalDateEl || !renewalDateEl.value) {
-    alert("Please select a date");
+    toast("Please select a date", true);
     return;
   }
 
-  fetch('/students/renewals?date=' + renewalDateEl.value)
-    .then(res => {
+  fetch("/students/renewals?date=" + renewalDateEl.value)
+    .then((res) => {
       if (!res.ok) {
-        return res.text().then(msg => {
+        return res.text().then((msg) => {
           throw new Error(msg || "Failed to fetch renewals");
         });
       }
       return res.json();
     })
-    .then(data => {
-      renewalsEl.innerHTML = '';
+    .then((data) => {
+      renewalsEl.innerHTML = "";
 
       if (!Array.isArray(data) || data.length === 0) {
-        renewalsEl.innerHTML = "<li>No renewals due</li>";
+        renewalsEl.innerHTML = '<li class="empty-state">No renewals due</li>';
         return;
       }
 
-      data.forEach(s => {
-        let historyHtml = '';
-
-        if (Array.isArray(s.payment_history) && s.payment_history.length > 0) {
-          historyHtml += `
-            <b>Payment History (Last 4 Months)</b><br/>
-            --------------------------------<br/>
-          `;
-
-          s.payment_history.forEach(p => {
-            historyHtml += `
-              ${formatPeriod(p.period_start, p.period_end)}
-              | Fee: ₹${p.monthly_fee}
-              | Paid: ₹${p.amount_paid}
-              | Due: ₹${p.due_amount}<br/>
-            `;
-          });
-        } else {
-          historyHtml = "<i>No payment history available</i><br/>";
-        }
-
-        renewalsEl.innerHTML += `
-          <li>
-            <b>Name:</b> ${s.student_name}<br/>
-            <b>Mobile:</b> ${s.mobile_number}<br/>
-            <b>Cabin:</b> ${s.cabin_number}<br/><br/>
-            ${historyHtml}
-            <hr/>
-          </li>
-        `;
+      data.forEach((s) => {
+        renewalsEl.innerHTML += renderStudentItem(s);
       });
     })
-    .catch(err => {
-      alert(err.message);
-    });
+    .catch((err) => toast(err.message, true));
 }
 
 function formatPeriod(start, end) {
   const s = new Date(start);
   const e = new Date(end);
-
-  const options = { month: 'short', day: 'numeric' };
-
-  return `${s.toLocaleDateString('en-US', options)} – ${e.toLocaleDateString('en-US', options)}`;
+  const options = { month: "short", day: "numeric" };
+  return `${s.toLocaleDateString("en-US", options)} – ${e.toLocaleDateString("en-US", options)}`;
 }
 
 function recordPayment() {
@@ -547,59 +361,40 @@ function recordPayment() {
   const amountPaid = parseInt(document.getElementById("payAmountPaid").value);
 
   if (!isValidIndianMobile(mobile)) {
-    alert("Enter valid Indian mobile number");
+    toast("Enter valid Indian mobile number", true);
     return;
   }
 
   if (!periodStart || !periodEnd) {
-    alert("Select payment period");
+    toast("Select payment period", true);
     return;
   }
 
   if (isNaN(monthlyFee) || isNaN(amountPaid)) {
-    alert("Enter fee and paid amount");
+    toast("Enter fee and paid amount", true);
     return;
   }
 
   if (amountPaid > monthlyFee) {
-    alert("Paid amount cannot exceed monthly fee");
+    toast("Paid amount cannot exceed monthly fee", true);
     return;
   }
 
-  fetch('/payments', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+  fetch("/payments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       mobile_number: mobile,
       period_start: periodStart,
       period_end: periodEnd,
       monthly_fee: monthlyFee,
-      amount_paid: amountPaid
-    })
-  })
-  .then(res => {
+      amount_paid: amountPaid,
+    }),
+  }).then((res) => {
     if (!res.ok) {
-      return res.text().then(msg => alert(msg));
+      return res.text().then((msg) => toast(msg, true));
     }
-
-    alert("Payment recorded successfully");
-
-    // Optional refresh
+    toast("Payment recorded successfully");
     fetchRenewals();
   });
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -1,82 +1,166 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ekalavya Study Hall</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<h1>Ekalavya Study Hall</h1>
+  <header class="app-header">
+    <h1>Ekalavya Study Hall</h1>
+    <p>Cabin &amp; student management</p>
+  </header>
 
-<h3>Add Student</h3>
-<input id="name" placeholder="Name">
- <input id="mobile"
-       placeholder="Mobile"
-       maxlength="10"
-       pattern="[6-9]{1}[0-9]{9}"
-       title="Enter valid 10-digit Indian mobile number">
+  <main class="container">
+    <!-- Add Student -->
+    <section class="card">
+      <h2 class="card-title">Add Student</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="name">Name</label>
+          <input id="name" type="text" placeholder="Student name">
+        </div>
+        <div class="form-group">
+          <label for="mobile">Mobile</label>
+          <input id="mobile" type="text" placeholder="10-digit number" maxlength="10" pattern="[6-9]{1}[0-9]{9}">
+        </div>
+        <div class="form-group">
+          <label for="cabin">Cabin</label>
+          <select id="cabin"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="monthlyFee">Monthly Fee (₹)</label>
+          <input id="monthlyFee" type="number" placeholder="Amount">
+        </div>
+        <div class="form-group">
+          <label for="amount">Amount Paid (₹)</label>
+          <input id="amount" type="number" placeholder="Amount">
+        </div>
+        <div class="form-group">
+          <label for="date">Joining Date</label>
+          <input id="date" type="date">
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-primary" onclick="addStudent()">Add Student</button>
+      </div>
+    </section>
 
-<!-- ✅ Cabin dropdown here -->
-<select id="cabin"></select>
+    <!-- Search & Vacancy -->
+    <div class="section-grid">
+      <section class="card">
+        <h2 class="card-title">Search by Cabin</h2>
+        <div class="form-row">
+          <div class="form-group" style="flex: 1;">
+            <label for="searchCabin">Cabin Number</label>
+            <input id="searchCabin" type="number" placeholder="Enter cabin #">
+          </div>
+          <div class="form-group" style="align-self: flex-end;">
+            <button class="btn btn-primary" onclick="fetchStudentByCabin()">Search</button>
+          </div>
+        </div>
+      </section>
 
-<input id="monthlyFee" placeholder="Monthly Fee">
-<input id="amount" placeholder="Amount Paid">
+      <section class="card">
+        <h2 class="card-title">Vacant Cabins</h2>
+        <button class="btn btn-secondary" onclick="fetchVacancy()">Refresh</button>
+        <div id="vacancy" class="vacancy-badge">—</div>
+      </section>
+    </div>
 
-<input id="date" type="date">
-<button onclick="addStudent()">Add</button>
+    <!-- Search Results -->
+    <section class="card">
+      <h2 class="card-title">Student Details</h2>
+      <ul id="students" class="student-list">
+        <li class="empty-state">Search by cabin to view student details</li>
+      </ul>
+    </section>
 
-<!-- <h3>Check Students by Mobile</h3>
-<input id="searchMobile" placeholder="Mobile Number">
-<button onclick="fetchStudentByMobile()">Search</button>
-<ul id="students"></ul> -->
+    <!-- Renewals -->
+    <section class="card">
+      <h2 class="card-title">Monthly Renewals</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="renewalDate">Date</label>
+          <input id="renewalDate" type="date">
+        </div>
+        <div class="form-group" style="align-self: flex-end;">
+          <button class="btn btn-primary" onclick="fetchRenewals()">Get Renewals</button>
+        </div>
+      </div>
+      <ul id="renewals" class="student-list"></ul>
+    </section>
 
-<h3>Search Student by Cabin</h3>
-<input id="searchCabin" placeholder="Cabin Number">
-<button onclick="fetchStudentByCabin()">Search</button>
+    <!-- Record Payment -->
+    <section class="card">
+      <h2 class="card-title">Record Payment</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="payMobile">Mobile Number</label>
+          <input id="payMobile" type="text" placeholder="10-digit number">
+        </div>
+        <div class="form-group">
+          <label for="payPeriodStart">Period Start</label>
+          <input id="payPeriodStart" type="date">
+        </div>
+        <div class="form-group">
+          <label for="payPeriodEnd">Period End</label>
+          <input id="payPeriodEnd" type="date">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="payMonthlyFee">Monthly Fee (₹)</label>
+          <input id="payMonthlyFee" type="number" placeholder="Amount">
+        </div>
+        <div class="form-group">
+          <label for="payAmountPaid">Amount Paid (₹)</label>
+          <input id="payAmountPaid" type="number" placeholder="Amount">
+        </div>
+        <div class="form-group" style="align-self: flex-end;">
+          <button class="btn btn-primary" onclick="recordPayment()">Record Payment</button>
+        </div>
+      </div>
+    </section>
+  </main>
 
-<ul id="students"></ul>
+  <!-- Edit Modal -->
+  <div id="editBox" class="overlay" style="display: none;" onclick="if(event.target===this) closeEdit()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3 class="modal-title">Edit Student</h3>
+      <div class="form-group">
+        <label for="editName">Name</label>
+        <input id="editName" type="text" placeholder="Name">
+      </div>
+      <div class="form-group">
+        <label for="editAmount">Amount Paid (₹)</label>
+        <input id="editAmount" type="number" placeholder="Amount">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" onclick="submitEdit()">Save</button>
+        <button class="btn btn-outline" onclick="closeEdit()">Cancel</button>
+      </div>
+    </div>
+  </div>
 
-<h3>Vacant Cabins</h3>
-<button onclick="fetchVacancy()">Show Vacancy</button>
-<p id="vacancy"></p>
+  <!-- Change Cabin Modal -->
+  <div id="changeCabinBox" class="overlay" style="display: none;" onclick="if(event.target===this) closeChangeCabin()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3 class="modal-title">Change Cabin</h3>
+      <div class="form-group">
+        <label for="newCabin">New Cabin</label>
+        <select id="newCabin"></select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" onclick="submitCabinChange()">Change</button>
+        <button class="btn btn-outline" onclick="closeChangeCabin()">Cancel</button>
+      </div>
+    </div>
+  </div>
 
-<script src="script.js"></script>
-
-<div id="editBox" style="display:none; border:1px solid black; padding:10px;">
-  <h3>Edit Student</h3>
-
-  <input id="editName" placeholder="Name"><br><br>
-  <input id="editMobile" placeholder="Mobile"><br><br>
-  <input id="editAmount" placeholder="Amount"><br><br>
-
-  <button onclick="submitEdit()">Save</button>
-  <button onclick="closeEdit()">Cancel</button>
-</div>
-
-<div id="changeCabinBox" style="display:none; border:1px solid black; padding:10px;">
-  <h3>Change Cabin</h3>
-
-  <select id="newCabin"></select><br><br>
-
-  <button onclick="submitCabinChange()">Change</button>
-  <button onclick="closeChangeCabin()">Cancel</button>
-</div>
-
-<h3>Monthly Renewals</h3>
-<input id="renewalDate" type="date">
-<button onclick="fetchRenewals()">Get Renewals</button>
-
-<ul id="renewals"></ul>
-
-<h3>Record Payment</h3>
-
-<input id="payMobile" placeholder="Mobile Number">
-<input id="payPeriodStart" type="date">
-<input id="payPeriodEnd" type="date">
-<input id="payMonthlyFee" placeholder="Monthly Fee">
-<input id="payAmountPaid" placeholder="Amount Paid">
-
-<button onclick="recordPayment()">Record Payment</button>
-
-
-
+  <script src="script.js"></script>
 </body>
 </html>
