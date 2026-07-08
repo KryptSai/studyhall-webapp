@@ -32,3 +32,10 @@ type RenewalResponse struct {
 	Student
 	PaymentHistory []PaymentHistory `json:"payment_history"`
 }
+
+type OverdueDueResponse struct {
+	Name      string `json:"student_name"`
+	Mobile    string `json:"mobile_number"`
+	Cabin     int    `json:"cabin_number"`
+	DueAmount int    `json:"due_amount"`
+}

@@ -5,9 +5,13 @@ let editOldMobile = "";
 let editJoinDate = "";
 let changeMobile = "";
 let changeJoinDate = "";
-let lastSearchedCabin = ""; // For refresh after edit/vacate/change
+let lastSearchType = "";
+let lastSearchValue = "";
 let renewalDateEl;
 let renewalsEl;
+let overdueDateEl;
+let overdueStudentsEl;
+let overdueTotalEl;
 
 function toast(message, isError = false) {
   const el = document.createElement("div");
@@ -126,7 +130,8 @@ function fetchStudentByCabin() {
     return;
   }
 
-  lastSearchedCabin = cabin;
+  lastSearchType = "cabin";
+  lastSearchValue = cabin;
 
   fetch("/students/by-cabin?cabin=" + cabin)
     .then((res) => res.json())
@@ -146,10 +151,44 @@ function fetchStudentByCabin() {
     });
 }
 
+function fetchStudentByMobile() {
+  const mobile = document.getElementById("searchMobile").value.trim();
+  if (!isValidIndianMobile(mobile)) {
+    toast("Enter valid Indian mobile number", true);
+    return;
+  }
+
+  lastSearchType = "mobile";
+  lastSearchValue = mobile;
+
+  fetch("/students/by-mobile?mobile=" + encodeURIComponent(mobile))
+    .then((res) => res.json())
+    .then((data) => {
+      studentsEl.innerHTML = "";
+      studentsEl.classList.remove("student-list");
+      studentsEl.classList.add("student-list");
+
+      if (!Array.isArray(data) || data.length === 0) {
+        studentsEl.innerHTML = '<li class="empty-state">No active student found for this mobile number</li>';
+        return;
+      }
+
+      data.forEach((s) => {
+        studentsEl.innerHTML += renderStudentItem(s);
+      });
+    });
+}
+
 function refreshStudentList() {
-  if (lastSearchedCabin) {
-    document.getElementById("searchCabin").value = lastSearchedCabin;
+  if (lastSearchType === "cabin" && lastSearchValue !== "") {
+    document.getElementById("searchCabin").value = lastSearchValue;
     fetchStudentByCabin();
+    return;
+  }
+
+  if (lastSearchType === "mobile" && lastSearchValue !== "") {
+    document.getElementById("searchMobile").value = lastSearchValue;
+    fetchStudentByMobile();
   }
 }
 
@@ -191,11 +230,15 @@ window.onload = function () {
   fetchVacancy();
   renewalDateEl = document.getElementById("renewalDate");
   renewalsEl = document.getElementById("renewals");
+  overdueDateEl = document.getElementById("overdueDate");
+  overdueStudentsEl = document.getElementById("overdueStudents");
+  overdueTotalEl = document.getElementById("overdueTotal");
 
   const today = new Date().toISOString().slice(0, 10);
   const dateInput = document.getElementById("date");
   if (dateInput) dateInput.value = today;
   if (renewalDateEl) renewalDateEl.value = today;
+  if (overdueDateEl) overdueDateEl.value = today;
 };
 
 function vacateStudent(mobile, joiningDate) {
@@ -341,6 +384,50 @@ function fetchRenewals() {
 
       data.forEach((s) => {
         renewalsEl.innerHTML += renderStudentItem(s);
+      });
+    })
+    .catch((err) => toast(err.message, true));
+}
+
+function fetchOverdueDues() {
+  if (!overdueDateEl || !overdueDateEl.value) {
+    toast("Please select a date", true);
+    return;
+  }
+
+  fetch("/students/overdue-dues?date=" + overdueDateEl.value)
+    .then((res) => {
+      if (!res.ok) {
+        return res.text().then((msg) => {
+          throw new Error(msg || "Failed to fetch overdue dues");
+        });
+      }
+      return res.json();
+    })
+    .then((data) => {
+      const students = Array.isArray(data.students) ? data.students : [];
+      const totalDue = Number.isFinite(data.total_due) ? data.total_due : 0;
+
+      overdueTotalEl.textContent = `Total Due: ₹${totalDue}`;
+      overdueStudentsEl.innerHTML = "";
+
+      if (students.length === 0) {
+        overdueStudentsEl.innerHTML = '<li class="empty-state">No overdue dues for the selected date</li>';
+        return;
+      }
+
+      students.forEach((s) => {
+        overdueStudentsEl.innerHTML += `
+          <li class="student-item">
+            <div class="student-header">
+              <span class="student-name">${escapeHtml(s.student_name)}</span>
+              <span class="student-meta">
+                <span>📞 ${escapeHtml(s.mobile_number)}</span>
+                <span>Cabin ${s.cabin_number}</span>
+                <span>Due ₹${s.due_amount}</span>
+              </span>
+            </div>
+          </li>`;
       });
     })
     .catch((err) => toast(err.message, true));

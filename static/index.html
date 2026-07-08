@@ -4,12 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ekalavya Study Hall</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" type="image/png" href="logo.png?v=2">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <header class="app-header">
-    <h1>Ekalavya Study Hall</h1>
-    <p>Cabin &amp; student management</p>
+    <div class="header-content">
+      <img src="logo.png?v=2" alt="Ekalavya Study Hall Logo" class="header-logo">
+      <div class="header-text">
+        <h1>Ekalavya Study Hall</h1>
+        <p>Cabin &amp; student management</p>
+      </div>
+    </div>
   </header>
 
   <main class="container">
@@ -52,14 +58,23 @@
     <!-- Search & Vacancy -->
     <div class="section-grid">
       <section class="card">
-        <h2 class="card-title">Search by Cabin</h2>
+        <h2 class="card-title">Search Student</h2>
         <div class="form-row">
           <div class="form-group" style="flex: 1;">
             <label for="searchCabin">Cabin Number</label>
             <input id="searchCabin" type="number" placeholder="Enter cabin #">
           </div>
           <div class="form-group" style="align-self: flex-end;">
-            <button class="btn btn-primary" onclick="fetchStudentByCabin()">Search</button>
+            <button class="btn btn-primary" onclick="fetchStudentByCabin()">Search by Cabin</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex: 1;">
+            <label for="searchMobile">Mobile Number</label>
+            <input id="searchMobile" type="text" placeholder="Enter 10-digit mobile number" maxlength="10">
+          </div>
+          <div class="form-group" style="align-self: flex-end;">
+            <button class="btn btn-primary" onclick="fetchStudentByMobile()">Search by Mobile</button>
           </div>
         </div>
       </section>
@@ -92,6 +107,21 @@
         </div>
       </div>
       <ul id="renewals" class="student-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Overdue Dues</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="overdueDate">Date</label>
+          <input id="overdueDate" type="date">
+        </div>
+        <div class="form-group" style="align-self: flex-end;">
+          <button class="btn btn-primary" onclick="fetchOverdueDues()">Get Overdue Dues</button>
+        </div>
+      </div>
+      <div id="overdueTotal" class="vacancy-badge">Total Due: ₹0</div>
+      <ul id="overdueStudents" class="student-list"></ul>
     </section>
 
     <!-- Record Payment -->
@@ -161,6 +191,6 @@
     </div>
   </div>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=2"></script>
 </body>
 </html>

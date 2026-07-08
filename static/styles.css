@@ -40,12 +40,30 @@ body {
 .app-header {
   background: linear-gradient(135deg, var(--accent) 0%, #0d3d2e 100%);
   color: white;
-  padding: 1.5rem 2rem;
+  padding: 1rem 2rem;
   margin-bottom: 2rem;
   box-shadow: var(--shadow);
 }
 
-.app-header h1 {
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.header-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.header-text h1 {
   margin: 0;
   font-family: 'Crimson Pro', serif;
   font-size: 1.75rem;
@@ -53,8 +71,8 @@ body {
   letter-spacing: -0.02em;
 }
 
-.app-header p {
-  margin: 0.35rem 0 0;
+.header-text p {
+  margin: 0.25rem 0 0;
   font-size: 0.9rem;
   opacity: 0.9;
 }
@@ -355,7 +373,16 @@ input::placeholder {
 /* Responsive */
 @media (max-width: 600px) {
   .app-header {
-    padding: 1rem 1.25rem;
+    padding: 0.75rem 1.25rem;
+  }
+
+  .header-logo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .header-text h1 {
+    font-size: 1.35rem;
   }
 
   .container {

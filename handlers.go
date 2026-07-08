@@ -156,6 +156,8 @@ func getStudentByMobile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.JoiningDate = joinDateStr
+
 	// Fetch last 4 payments
 	pRows, _ := db.Query(`
 		SELECT period_start, period_end,
@@ -236,6 +238,8 @@ func getStudentByCabin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
+
+	s.JoiningDate = joinDateStr
 
 	// Fetch last 4 payments
 	pRows, _ := db.Query(`
@@ -325,10 +329,18 @@ func releaseCabin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2️⃣ Mark student as inactive
+	// 2️⃣ Remove payment history, then delete student record
 	_, err = tx.Exec(`
-		UPDATE students
-		SET is_active = 0, left_date = DATE('now')
+		DELETE FROM payments WHERE student_mobile = ?
+	`, req.Mobile)
+	if err != nil {
+		tx.Rollback()
+		http.Error(w, err.Error(), 500)
+		return
+	}
+
+	_, err = tx.Exec(`
+		DELETE FROM students
 		WHERE mobile_number = ? AND joining_date = ?
 	`, req.Mobile, req.JoiningDate)
 
@@ -603,6 +615,90 @@ func getMonthlyRenewals(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
+func getOverdueDues(w http.ResponseWriter, r *http.Request) {
+	inputDateStr := r.URL.Query().Get("date")
+	if inputDateStr == "" {
+		http.Error(w, "date is required", http.StatusBadRequest)
+		return
+	}
+
+	inputDate, err := time.Parse("2006-01-02", inputDateStr)
+	if err != nil {
+		http.Error(w, "invalid date format", http.StatusBadRequest)
+		return
+	}
+
+	rows, err := db.Query(`
+		SELECT student_name,
+		       mobile_number,
+		       cabin_number,
+		       monthly_fee,
+		       DATE(joining_date)
+		FROM students
+		WHERE is_active = 1
+	`)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	response := make([]OverdueDueResponse, 0)
+	totalDue := 0
+
+	for rows.Next() {
+		var name, mobile, joiningDateStr string
+		var cabin, monthlyFee int
+
+		if err := rows.Scan(&name, &mobile, &cabin, &monthlyFee, &joiningDateStr); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		joiningDate, err := time.Parse("2006-01-02", joiningDateStr)
+		if err != nil {
+			continue
+		}
+
+		renewalsDue := renewalCountUpto(joiningDate, inputDate)
+		if renewalsDue <= 0 {
+			continue
+		}
+
+		var totalPaid sql.NullInt64
+		err = db.QueryRow(`
+			SELECT COALESCE(SUM(amount_paid), 0)
+			FROM payments
+			WHERE student_mobile = ?
+			  AND DATE(paid_on) <= DATE(?)
+		`, mobile, inputDateStr).Scan(&totalPaid)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		expectedAmount := renewalsDue * monthlyFee
+		dueAmount := expectedAmount - int(totalPaid.Int64)
+		if dueAmount <= 0 {
+			continue
+		}
+
+		response = append(response, OverdueDueResponse{
+			Name:      name,
+			Mobile:    mobile,
+			Cabin:     cabin,
+			DueAmount: dueAmount,
+		})
+		totalDue += dueAmount
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"students":  response,
+		"total_due": totalDue,
+	})
+}
+
 func isRenewalDue(joiningDate, inputDate time.Time) bool {
 	// Do not count the joining month itself
 	if joiningDate.Year() == inputDate.Year() &&
@@ -627,6 +723,62 @@ func isRenewalDue(joiningDate, inputDate time.Time) bool {
 	}
 
 	return inputDate.Day() == expectedDay
+}
+
+func renewalCountUpto(joiningDate, inputDate time.Time) int {
+	if inputDate.Before(joiningDate) {
+		return 0
+	}
+
+	joinDay := joiningDate.Day()
+	count := 0
+
+	monthCursor := time.Date(
+		joiningDate.Year(),
+		joiningDate.Month()+1,
+		1,
+		0, 0, 0, 0,
+		joiningDate.Location(),
+	)
+
+	lastMonth := time.Date(
+		inputDate.Year(),
+		inputDate.Month(),
+		1,
+		0, 0, 0, 0,
+		inputDate.Location(),
+	)
+
+	for !monthCursor.After(lastMonth) {
+		lastDay := time.Date(
+			monthCursor.Year(),
+			monthCursor.Month()+1,
+			0,
+			0, 0, 0, 0,
+			monthCursor.Location(),
+		).Day()
+
+		dueDay := joinDay
+		if dueDay > lastDay {
+			dueDay = lastDay
+		}
+
+		dueDate := time.Date(
+			monthCursor.Year(),
+			monthCursor.Month(),
+			dueDay,
+			0, 0, 0, 0,
+			monthCursor.Location(),
+		)
+
+		if !dueDate.After(inputDate) {
+			count++
+		}
+
+		monthCursor = monthCursor.AddDate(0, 1, 0)
+	}
+
+	return count
 }
 
 func recordPayment(w http.ResponseWriter, r *http.Request) {
