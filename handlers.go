@@ -633,6 +633,7 @@ func getOverdueDues(w http.ResponseWriter, r *http.Request) {
 		       mobile_number,
 		       cabin_number,
 		       monthly_fee,
+		       amount_paid,
 		       DATE(joining_date)
 		FROM students
 		WHERE is_active = 1
@@ -648,9 +649,9 @@ func getOverdueDues(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var name, mobile, joiningDateStr string
-		var cabin, monthlyFee int
+		var cabin, monthlyFee, joiningPaid int
 
-		if err := rows.Scan(&name, &mobile, &cabin, &monthlyFee, &joiningDateStr); err != nil {
+		if err := rows.Scan(&name, &mobile, &cabin, &monthlyFee, &joiningPaid, &joiningDateStr); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -660,25 +661,29 @@ func getOverdueDues(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		renewalsDue := renewalCountUpto(joiningDate, inputDate)
-		if renewalsDue <= 0 {
+		if inputDate.Before(joiningDate) {
 			continue
 		}
 
-		var totalPaid sql.NullInt64
+		renewalsDue := renewalCountUpto(joiningDate, inputDate)
+		billableMonths := 1 + renewalsDue
+		expectedAmount := billableMonths * monthlyFee
+
+		var renewalPaid sql.NullInt64
 		err = db.QueryRow(`
 			SELECT COALESCE(SUM(amount_paid), 0)
 			FROM payments
 			WHERE student_mobile = ?
-			  AND DATE(paid_on) <= DATE(?)
-		`, mobile, inputDateStr).Scan(&totalPaid)
+			  AND DATE(period_start) > DATE(?)
+			  AND DATE(period_start) <= DATE(?)
+		`, mobile, joiningDateStr, inputDateStr).Scan(&renewalPaid)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		expectedAmount := renewalsDue * monthlyFee
-		dueAmount := expectedAmount - int(totalPaid.Int64)
+		totalPaid := joiningPaid + int(renewalPaid.Int64)
+		dueAmount := expectedAmount - totalPaid
 		if dueAmount <= 0 {
 			continue
 		}
